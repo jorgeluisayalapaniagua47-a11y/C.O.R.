@@ -1,65 +1,90 @@
-import Image from "next/image";
+export const revalidate = 0; // Disable caching to always get fresh data
 
-export default function Home() {
+import { supabase } from "@/lib/supabaseClient";
+import CardTrabajo from "@/components/CardTrabajo";
+
+export default async function Home() {
+  const { data: trabajos, error } = await supabase
+    .from("trabajos")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Error fetching trabajos:", error);
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
+    <div className="bg-gradient-to-b from-slate-50 to-white min-h-screen">
+      <div className="max-w-6xl mx-auto px-4 py-12 md:py-16">
+        {/* Header */}
+        <div className="text-center max-w-3xl mx-auto mb-16 md:mb-20">
+          <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-slate-800 mb-6 tracking-tight">
+            Nuestros Trabajos y Resultados
           </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+          <p className="text-lg md:text-xl text-slate-600 leading-relaxed">
+            Descubra cómo hemos transformado las sonrisas de nuestros pacientes. 
+            Casos clínicos reales con la mejor tecnología y atención personalizada.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+
+        {/* Galería */}
+        {!trabajos || trabajos.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 md:py-32">
+            <div className="text-center max-w-md">
+              <div className="inline-flex items-center justify-center w-16 h-16 bg-sky-100 rounded-full mb-6">
+                <svg className="w-8 h-8 text-sky-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <h3 className="text-xl font-semibold text-slate-800 mb-2">Galería Vacía</h3>
+              <p className="text-slate-500 mb-6">
+                Aún no hay trabajos publicados. Los casos clínicos pronto estarán disponibles.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+            {trabajos.map((trabajo) => (
+              <CardTrabajo
+                key={trabajo.id}
+                id={trabajo.id}
+                title={trabajo.title}
+                description={trabajo.description}
+                imageCid={trabajo.image_cid}
+                isAdmin={false}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Stats Footer */}
+        {trabajos && trabajos.length > 0 && (
+          <div className="mt-16 md:mt-20 pt-12 border-t border-slate-200">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-6 md:gap-8 text-center">
+              <div>
+                <p className="text-3xl md:text-4xl font-bold text-sky-600 mb-2">
+                  {trabajos.length}
+                </p>
+                <p className="text-sm text-slate-600">Casos Publicados</p>
+              </div>
+              <div>
+                <p className="text-3xl md:text-4xl font-bold text-sky-600 mb-2">
+                  {trabajos.reduce((acc, t) => acc + t.image_cid.split(",").length, 0)}
+                </p>
+                <p className="text-sm text-slate-600">Fotografías</p>
+              </div>
+              <div>
+                <p className="text-3xl md:text-4xl font-bold text-sky-600 mb-2">100%</p>
+                <p className="text-sm text-slate-600">Digital (IPFS)</p>
+              </div>
+              <div>
+                <p className="text-3xl md:text-4xl font-bold text-sky-600 mb-2">HD</p>
+                <p className="text-sm text-slate-600">Calidad Profesional</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
