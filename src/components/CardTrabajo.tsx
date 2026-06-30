@@ -11,7 +11,7 @@ interface CardTrabajoProps {
   description: string;
   imageCid: string; // string de CIDs separados por comas: "CID1,CID2,CID3"
   isAdmin?: boolean;
-  onDelete?: (id: string) => void;
+  onDelete?: (id: string, imageCid: string) => void;
 }
 
 export default function CardTrabajo({
@@ -61,15 +61,14 @@ export default function CardTrabajo({
 
     if (!isAdmin || !onDelete) return;
 
-    // Modal de confirmación elegante
     const confirmDelete = window.confirm(
-      `¿Eliminar trabajo "${title}"?\n\nEsta acción no se puede deshacer.`
+      `¿Eliminar trabajo "${title}"?\n\nEsta acción eliminará también las imágenes de Pinata si es posible.`
     );
 
     if (confirmDelete) {
       setIsDeleting(true);
       try {
-        await onDelete(id);
+        await onDelete(id, imageCid);
       } catch (error) {
         console.error("Error al eliminar:", error);
         setIsDeleting(false);

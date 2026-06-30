@@ -71,3 +71,39 @@ export async function uploadToPinata(formData: FormData) {
     };
   }
 }
+
+export async function deleteFromPinata(cid: string) {
+  try {
+    if (!cid) {
+      return { success: false, error: "CID inválido para eliminación" };
+    }
+
+    if (!process.env.PINATA_JWT) {
+      console.error("PINATA_JWT no está configurada");
+      return { success: false, error: "Error de configuración del servidor" };
+    }
+
+    const res = await fetch(`https://api.pinata.cloud/pinning/unpin/${encodeURIComponent(cid)}`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${process.env.PINATA_JWT}`,
+      },
+    });
+
+    if (!res.ok) {
+      const errorData = await res.json().catch(() => ({}));
+      return {
+        success: false,
+        error: errorData?.error?.details || `Error ${res.status} al eliminar en Pinata`,
+      };
+    }
+
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error en deleteFromPinata:", error);
+    return {
+      success: false,
+      error: error.message || "Error desconocido al eliminar en Pinata",
+    };
+  }
+}

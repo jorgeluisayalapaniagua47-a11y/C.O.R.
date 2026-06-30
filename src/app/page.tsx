@@ -1,5 +1,6 @@
 export const revalidate = 0; // Disable caching to always get fresh data
 
+import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
 import CardTrabajo from "@/components/CardTrabajo";
 
@@ -25,6 +26,14 @@ export default async function Home() {
             Descubra cómo hemos transformado las sonrisas de nuestros pacientes. 
             Casos clínicos reales con la mejor tecnología y atención personalizada.
           </p>
+          <div className="mt-8 flex justify-center">
+            <Link
+              href="#trabajos"
+              className="inline-flex items-center justify-center rounded-full bg-sky-600 px-8 py-3 text-base font-semibold text-white shadow-lg shadow-sky-500/20 hover:bg-sky-700 transition"
+            >
+              Ver portafolio de trabajos
+            </Link>
+          </div>
         </div>
 
         {/* Galería */}
@@ -43,7 +52,7 @@ export default async function Home() {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
+          <div id="trabajos" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
             {trabajos.map((trabajo) => (
               <CardTrabajo
                 key={trabajo.id}

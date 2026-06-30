@@ -14,6 +14,12 @@ export default function Header() {
           </span>
         </Link>
         <nav className="flex items-center space-x-4">
+          <Link href="/#trabajos" className="text-sm font-medium text-slate-300 hover:text-white transition-colors">
+            Trabajos
+          </Link>
+          <Link href="/libros" className="text-sm font-medium text-slate-300 hover:text-white transition-colors">
+            Libros PDF
+          </Link>
           <Link href="/admin" className="text-sm font-medium text-slate-300 hover:text-white transition-colors">
             Acceso Admin
           </Link>

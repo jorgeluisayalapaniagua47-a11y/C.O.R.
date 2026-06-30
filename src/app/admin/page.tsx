@@ -2,7 +2,10 @@
 
 import { useState, useEffect } from "react";
 import AdminForm from "@/components/AdminForm";
+import BookForm from "@/components/BookForm";
 import CardTrabajo from "@/components/CardTrabajo";
+import CardLibro from "@/components/CardLibro";
+import { deleteFromPinata } from "@/app/actions/upload";
 import { supabase } from "@/lib/supabaseClient";
 import { Lock, AlertCircle } from "lucide-react";
 
@@ -14,14 +17,51 @@ interface Trabajo {
   created_at?: string;
 }
 
+interface Libro {
+  id: string;
+  title: string;
+  description: string;
+  pdf_cid: string;
+  created_at?: string;
+}
+
 export default function AdminPage() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [trabajos, setTrabajos] = useState<Trabajo[]>([]);
+  const [libros, setLibros] = useState<Libro[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const fetchTrabajos = async () => {
+    setIsLoading(true);
+    const { data, error } = await supabase
+      .from("trabajos")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (data) {
+      setTrabajos(data);
+    }
+    setIsLoading(false);
+  };
+
+  const fetchLibros = async () => {
+    const { data, error } = await supabase
+      .from("libros")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (data) {
+      setLibros(data);
+    }
+
+    if (error) {
+      console.error("Error fetching libros:", error);
+    }
+  };
 
   useEffect(() => {
     // Verificar sesión inicial
@@ -29,6 +69,7 @@ export default function AdminPage() {
       setIsAuthenticated(!!session);
       if (session) {
         fetchTrabajos();
+        fetchLibros();
       }
     });
 
@@ -38,6 +79,7 @@ export default function AdminPage() {
         setIsAuthenticated(!!session);
         if (session) {
           fetchTrabajos();
+          fetchLibros();
         }
       }
     );
@@ -59,23 +101,22 @@ export default function AdminPage() {
     }
   };
 
-  const fetchTrabajos = async () => {
-    setIsLoading(true);
-    const { data, error } = await supabase
-      .from("trabajos")
-      .select("*")
-      .order("created_at", { ascending: false });
-
-    if (data) {
-      setTrabajos(data);
-    }
-    setIsLoading(false);
-  };
-
-  const handleDelete = async (id: string) => {
+  const handleDeleteTrabajo = async (id: string, imageCid: string) => {
     setDeleteError(null);
 
     try {
+      const cids = imageCid
+        .split(",")
+        .map((cid) => cid.trim())
+        .filter(Boolean);
+
+      for (const cid of cids) {
+        const cleanupResult = await deleteFromPinata(cid);
+        if (!cleanupResult.success) {
+          console.warn(`No se pudo eliminar CID ${cid}:`, cleanupResult.error);
+        }
+      }
+
       const { error } = await supabase.from("trabajos").delete().eq("id", id);
 
       if (error) {
@@ -83,11 +124,33 @@ export default function AdminPage() {
         throw error;
       }
 
-      // Remove from local state immediately for better UX
       setTrabajos((prev) => prev.filter((t) => t.id !== id));
     } catch (err: any) {
       console.error("Error al eliminar trabajo:", err);
       setDeleteError("No se pudo eliminar el trabajo. Intenta nuevamente.");
+    }
+  };
+
+  const handleDeleteLibro = async (id: string, pdfCid: string) => {
+    setDeleteError(null);
+
+    try {
+      const cleanupResult = await deleteFromPinata(pdfCid);
+      if (!cleanupResult.success) {
+        console.warn(`No se pudo eliminar PDF CID ${pdfCid}:`, cleanupResult.error);
+      }
+
+      const { error } = await supabase.from("libros").delete().eq("id", id);
+
+      if (error) {
+        setDeleteError(`Error al eliminar libro: ${error.message}`);
+        throw error;
+      }
+
+      setLibros((prev) => prev.filter((l) => l.id !== id));
+    } catch (err: any) {
+      console.error("Error al eliminar libro:", err);
+      setDeleteError("No se pudo eliminar el libro. Intenta nuevamente.");
     }
   };
 
@@ -192,13 +255,14 @@ export default function AdminPage() {
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Formulario Admin - Columna 1 */}
-          <div className="lg:col-span-1">
+          {/* Formularios Admin - Columna 1 */}
+          <div className="space-y-8 lg:col-span-1">
             <AdminForm onUploadComplete={fetchTrabajos} />
+            <BookForm onUploadComplete={fetchLibros} />
           </div>
 
-          {/* Galería de Trabajos - Columnas 2-3 */}
-          <div className="lg:col-span-2">
+          {/* Galería de Trabajos y Libros - Columnas 2-3 */}
+          <div className="lg:col-span-2 space-y-8">
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
               <div className="mb-6">
                 <h2 className="text-2xl font-semibold text-slate-800 mb-2">
@@ -233,7 +297,41 @@ export default function AdminPage() {
                       description={trabajo.description}
                       imageCid={trabajo.image_cid}
                       isAdmin={true}
-                      onDelete={handleDelete}
+                      onDelete={handleDeleteTrabajo}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+              <div className="mb-6">
+                <h2 className="text-2xl font-semibold text-slate-800 mb-2">
+                  Libros PDF Publicados
+                </h2>
+                <p className="text-sm text-slate-500">
+                  {libros.length} libros en total
+                </p>
+              </div>
+
+              {libros.length === 0 ? (
+                <div className="py-12 text-center bg-slate-50 rounded-xl border border-dashed border-slate-300">
+                  <p className="text-slate-500 mb-2">No hay libros PDF publicados aún</p>
+                  <p className="text-sm text-slate-400">
+                    Usa el formulario para subir un nuevo libro en PDF.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-4">
+                  {libros.map((libro) => (
+                    <CardLibro
+                      key={libro.id}
+                      id={libro.id}
+                      title={libro.title}
+                      description={libro.description}
+                      pdfCid={libro.pdf_cid}
+                      isAdmin={true}
+                      onDelete={handleDeleteLibro}
                     />
                   ))}
                 </div>
