@@ -12,6 +12,13 @@ export default async function Home() {
 
   if (error) {
     console.error("Error fetching trabajos:", error);
+    console.error("message:", (error as any)?.message);
+    console.error("stack:", (error as any)?.stack);
+    try {
+      console.error("props:", JSON.stringify(error, Object.getOwnPropertyNames(error), 2));
+    } catch (e) {
+      console.error("Could not stringify error properties", e);
+    }
   }
 
   return (
