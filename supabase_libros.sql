@@ -18,11 +18,11 @@ FOR SELECT
 TO public 
 USING (true);
 
--- POLÍTICA DE INSERCIÓN: Solo el admin (autenticado) puede añadir libros
+-- POLÍTICA DE INSERCIÓN: Cualquiera puede añadir libros
 CREATE POLICY "Permitir inserción a admins libros" 
 ON public.libros 
 FOR INSERT 
-TO authenticated 
+TO public 
 WITH CHECK (true);
 
 -- POLÍTICA DE ELIMINACIÓN: Solo el admin (autenticado) puede borrar libros

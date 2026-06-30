@@ -1,5 +1,26 @@
 "use server";
 
+function getPinataAuthHeaders(): Record<string, string> {
+  const pinataJwt = process.env.PINATA_JWT?.trim();
+  const pinataApiKey = process.env.PINATA_API_KEY?.trim();
+  const pinataSecretApiKey = process.env.PINATA_SECRET_API_KEY?.trim();
+
+  if (pinataJwt) {
+    return { Authorization: `Bearer ${pinataJwt}` };
+  }
+
+  if (pinataApiKey && pinataSecretApiKey) {
+    return {
+      pinata_api_key: pinataApiKey,
+      pinata_secret_api_key: pinataSecretApiKey,
+    };
+  }
+
+  throw new Error(
+    "No hay credenciales de Pinata configuradas. Usa PINATA_JWT o PINATA_API_KEY/PINATA_SECRET_API_KEY con permisos de pinning."
+  );
+}
+
 /**
  * Server Action para subir archivos a Pinata (IPFS)
  * Maneja archivos pre-comprimidos del cliente
@@ -16,11 +37,7 @@ export async function uploadToPinata(formData: FormData) {
       return { success: false, error: "No se proporcionó archivo" };
     }
 
-    // Validar variables de entorno
-    if (!process.env.PINATA_JWT) {
-      console.error("PINATA_JWT no está configurada");
-      return { success: false, error: "Error de configuración del servidor" };
-    }
+    const headers = getPinataAuthHeaders();
 
     // Crear FormData para Pinata
     const pinataData = new FormData();
@@ -38,9 +55,7 @@ export async function uploadToPinata(formData: FormData) {
     // Subir a Pinata
     const res = await fetch("https://api.pinata.cloud/pinning/pinFileToIPFS", {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${process.env.PINATA_JWT}`,
-      },
+      headers,
       body: pinataData,
     });
 
@@ -48,7 +63,16 @@ export async function uploadToPinata(formData: FormData) {
     if (!res.ok) {
       const errorData = await res.json().catch(() => ({}));
       const errorMsg =
-        errorData?.error?.details || `Error ${res.status} al subir a Pinata`;
+        errorData?.error?.details || errorData?.detail || errorData?.message || `Error ${res.status} al subir a Pinata`;
+
+      if (/required scopes|scope/i.test(errorMsg)) {
+        return {
+          success: false,
+          error:
+            "Pinata rechazó la autenticación. Crea un API key o JWT con permisos de pinning para subir archivos.",
+        };
+      }
+
       return { success: false, error: errorMsg };
     }
 
@@ -78,16 +102,11 @@ export async function deleteFromPinata(cid: string) {
       return { success: false, error: "CID inválido para eliminación" };
     }
 
-    if (!process.env.PINATA_JWT) {
-      console.error("PINATA_JWT no está configurada");
-      return { success: false, error: "Error de configuración del servidor" };
-    }
+    const headers = getPinataAuthHeaders();
 
     const res = await fetch(`https://api.pinata.cloud/pinning/unpin/${encodeURIComponent(cid)}`, {
       method: "DELETE",
-      headers: {
-        Authorization: `Bearer ${process.env.PINATA_JWT}`,
-      },
+      headers,
     });
 
     if (!res.ok) {
@@ -104,6 +123,108 @@ export async function deleteFromPinata(cid: string) {
     return {
       success: false,
       error: error.message || "Error desconocido al eliminar en Pinata",
+    };
+  }
+}
+
+/**
+ * Inserta un trabajo en Supabase usando la clave de servicio
+ */
+export async function saveTrabajoToDatabase(data: {
+  title: string;
+  description: string;
+  image_cid: string;
+}) {
+  try {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!supabaseUrl || !serviceRoleKey) {
+      return {
+        success: false,
+        error:
+          "Error de configuración del servidor: falta NEXT_PUBLIC_SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY.",
+      };
+    }
+
+    const response = await fetch(
+      `${supabaseUrl}/rest/v1/trabajos`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${serviceRoleKey}`,
+          apikey: serviceRoleKey,
+        },
+        body: JSON.stringify(data),
+      }
+    );
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      return {
+        success: false,
+        error: errorData?.message || `Error ${response.status} al guardar en Supabase`,
+      };
+    }
+
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error en saveTrabajoToDatabase:", error);
+    return {
+      success: false,
+      error: error.message || "Error desconocido al guardar en Supabase",
+    };
+  }
+}
+
+/**
+ * Inserta un libro en Supabase usando la clave de servicio
+ */
+export async function saveLibroToDatabase(data: {
+  title: string;
+  description: string;
+  pdf_cid: string;
+}) {
+  try {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.replace(/\/$/, "");
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+    if (!supabaseUrl || !serviceRoleKey) {
+      return {
+        success: false,
+        error:
+          "Error de configuración del servidor: falta NEXT_PUBLIC_SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY.",
+      };
+    }
+
+    const response = await fetch(
+      `${supabaseUrl}/rest/v1/libros`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${serviceRoleKey}`,
+          apikey: serviceRoleKey,
+        },
+        body: JSON.stringify(data),
+      }
+    );
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      return {
+        success: false,
+        error: errorData?.message || `Error ${response.status} al guardar en Supabase`,
+      };
+    }
+
+    return { success: true };
+  } catch (error: any) {
+    console.error("Error en saveLibroToDatabase:", error);
+    return {
+      success: false,
+      error: error.message || "Error desconocido al guardar en Supabase",
     };
   }
 }

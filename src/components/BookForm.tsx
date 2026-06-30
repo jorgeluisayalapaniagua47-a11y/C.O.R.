@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { uploadToPinata } from "@/app/actions/upload";
-import { supabase } from "@/lib/supabaseClient";
+import { uploadToPinata, saveLibroToDatabase } from "@/app/actions/upload";
 import { UploadCloud, Loader2 } from "lucide-react";
 
 export default function BookForm({ onUploadComplete }: { onUploadComplete?: () => void }) {
@@ -55,14 +54,14 @@ export default function BookForm({ onUploadComplete }: { onUploadComplete?: () =
 
       const pdfCid = uploadResult.cid;
 
-      const { error: dbError } = await supabase.from("libros").insert({
+      const dbResult = await saveLibroToDatabase({
         title: title.trim(),
         description: description.trim(),
         pdf_cid: pdfCid,
       });
 
-      if (dbError) {
-        throw dbError;
+      if (!dbResult.success) {
+        throw new Error(dbResult.error || "Error al guardar en la base de datos");
       }
 
       setSuccess("Libro PDF publicado correctamente.");

@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { uploadToPinata } from "@/app/actions/upload";
-import { supabase } from "@/lib/supabaseClient";
+import { uploadToPinata, saveTrabajoToDatabase } from "@/app/actions/upload";
 import { UploadCloud, Loader2 } from "lucide-react";
 
 export default function UploadForm({ onUploadComplete }: { onUploadComplete?: () => void }) {
@@ -34,16 +33,14 @@ export default function UploadForm({ onUploadComplete }: { onUploadComplete?: ()
 
       const ipfsCid = uploadResult.cid;
 
-      // 2. Save metadata to Supabase
-      const { error: dbError } = await supabase
-        .from("trabajos")
-        .insert({
-          title,
-          description,
-          image_cid: ipfsCid,
-        });
+      // 2. Save metadata to Supabase using service role
+      const dbResult = await saveTrabajoToDatabase({
+        title,
+        description,
+        image_cid: ipfsCid,
+      });
 
-      if (dbError) throw dbError;
+      if (!dbResult.success) throw new Error(dbResult.error);
 
       // Reset form
       setTitle("");
